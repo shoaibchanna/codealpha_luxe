@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LUXE — My Orders</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-logo">LUXE<span>.</span></a>
+    <div class="nav-actions">
+      <a href="/" class="nav-btn">← Shop</a>
+      <a href="/cart" class="nav-btn">Cart</a>
+      <button onclick="logout()" class="nav-btn logout-btn">Logout</button>
+    </div>
+  </nav>
+
+  <main class="orders-page">
+    <div class="section-header">
+      <h2>My Orders</h2>
+    </div>
+    <div id="ordersContent">
+      <div class="loading-spinner"><div class="spinner"></div><p>Loading orders…</p></div>
+    </div>
+  </main>
+
+  <script>
+    fetch('/api/auth/session').then(r => r.json()).then(d => {
+      if (!d.loggedIn) window.location = '/login';
+      else loadOrders();
+    });
+
+    async function loadOrders() {
+      const res = await fetch('/api/orders/my');
+      const data = await res.json();
+      const content = document.getElementById('ordersContent');
+
+      if (!data.success || !data.orders.length) {
+        content.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📦</div>
+            <p>No orders yet. Start shopping!</p>
+            <a href="/" class="btn-primary" style="display:inline-block;margin-top:1rem;text-decoration:none;">Shop Now</a>
+          </div>`;
+        return;
+      }
+
+      content.innerHTML = data.orders.map(order => `
+        <div class="order-card">
+          <div class="order-header">
+            <div>
+              <span class="order-id">Order #${order.id}</span>
+              <span class="order-date">${new Date(order.created_at).toLocaleDateString('en-PK', {day:'numeric',month:'short',year:'numeric'})}</span>
+            </div>
+            <div class="order-right">
+              <span class="status-badge status-${order.status}">${order.status.toUpperCase()}</span>
+              <span class="order-total">PKR ${Number(order.total).toLocaleString()}</span>
+            </div>
+          </div>
+          <div class="order-items-list">
+            ${order.items.map(item => `
+              <div class="order-item-row">
+                <img src="${item.image || '/uploads/default.png'}" alt="${item.name}" onerror="this.src='/uploads/default.png'"/>
+                <span class="order-item-name">${item.name}</span>
+                <span class="order-item-qty">× ${item.qty}</span>
+                <span class="order-item-price">PKR ${Number(item.price * item.qty).toLocaleString()}</span>
+              </div>`).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location = '/login';
+    }
+  </script>
+  <link rel="stylesheet" href="/css/style.css"/>
+</body>
+</html>
